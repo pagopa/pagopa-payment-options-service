@@ -28,8 +28,13 @@ Expose APIs that will be used by IO to retrieve the PDF receipts
 
 ## Api Documentation 📖
 
-See
-the [OpenApi 3 here](https://editor-next.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-payment-options-service/main/openapi/openapi.json)
+Open the OpenAPI specifications from `main` in Swagger Editor:
+
+| Specification | Swagger Editor |
+| --- | --- |
+| Service API (`openapi/`) | [Payment Service Providers (PSP)](https://editor-next.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-payment-options-service/main/openapi/openapi.json) · [Creditor Institutions (CI)](https://editor-next.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-payment-options-service/main/openapi/openapiForOrgs.json) |
+| API v2 preview (`openapi/preview/`) | [PSP](https://editor-next.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-payment-options-service/main/openapi/preview/v2-openapi-psp.yaml) · [CI](https://editor-next.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-payment-options-service/main/openapi/preview/v2-openapi-ci.yaml) |
+| API v2 guidelines (`openapi/linee_guida/`) | [CI (English)](https://editor-next.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-payment-options-service/main/openapi/linee_guida/v2-openapi-ci.yaml) · [CI (Italian)](https://editor-next.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-payment-options-service/main/openapi/linee_guida/v2-openapi-ci-it.yaml) |
 
 In local env typing following url on browser for ui interface:
 

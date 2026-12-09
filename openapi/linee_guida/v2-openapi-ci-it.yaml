@@ -1,0 +1,713 @@
+openapi: 3.1.0
+info:
+  title: Enti Creditori x pagoPA - Gestione delle opzioni di pagamento e degli acconti
+  description: |
+    Creditor Instituions API for pagoPA Payment Options service
+    ### APP ERROR CODES ###
+
+    <details><summary>Details</summary>
+    **NAME** | **HTTP STATUS CODE** | **DESCRIPTION** 
+    - | - | - 
+    **ODP-101** | *400 Bad Request* | PAA_SINTASSI Custom error description
+    **ODP-102** | *422 Unprocessable Entity* | PAA_SEMANTICA Custom error description
+    **ODP-103** | *500 Internal Server Error* | PAA_SYSTEM_ERROR Custom error description
+    **ODP-104** | *400 Bad Request* | PAA_ID_DOMINIO_ERRATO Custom error description
+    **ODP-105** | *400 Bad Request* | PAA_ID_INTERMEDIARIO_ERRATO Custom error description
+    **ODP-106** | *400 Bad Request* | PAA_STAZIONE_INT_ERRATA Custom error description
+    **ODP-107** | *404 Not Found* | PAA_PAGAMENTO_SCONOSCIUTO Custom error description
+    **ODP-108** | *409 Conflict* | PAA_PAGAMENTO_DUPLICATO Custom error description
+    **ODP-109** | *409 Conflict* | PAA_PAGAMENTO_IN_CORSO Custom error description
+    **ODP-110** | *422 Unprocessable Entity* | PAA_PAGAMENTO_SCADUTO Custom error description
+    **ODP-111** | *422 Unprocessable Entity* | PAA_PAGAMENTO_ANNULLATO Custom error description 
+    </details>
+  termsOfService: https://www.pagopa.gov.it/
+  version: 0.0.1
+
+security:
+  - mTLS: []
+
+paths:
+  /payment-options:
+    get:
+      tags:
+        - Payment Options
+      summary: Get Payment Options
+      description: Restituisce tutte le opzioni di pagamento della posizione debitoria individuata tramite il Numero Avviso (NAV) e il codice fiscale dell'Ente Creditore.
+      parameters:
+        - in: query
+          name: organizations
+          required: true
+          schema:
+            type: string
+          description: Codice fiscale dell'Ente Creditore.
+        - in: query
+          name: notice
+          required: true
+          schema:
+            type: string
+          description: Numero Avviso (NAV).
+      responses:
+        '200':
+          description: Dettaglio della posizione debitoria con le relative opzioni di pagamento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebtPosition'
+        '400':
+          $ref: '#/components/responses/ErrorResponse400'
+        '404':
+          $ref: '#/components/responses/ErrorResponse404'
+        '409':
+          $ref: '#/components/responses/ErrorResponse409'
+        '422':
+          $ref: '#/components/responses/ErrorResponse422'
+        '500':
+          $ref: '#/components/responses/ErrorResponse500'
+
+  /debt-positions/{debt-position-id}/payment-options/{payment-option-id}/installments/{notice-number}:
+    patch:
+      tags:
+        - DownPayment
+      summary: Setup DownPayment
+      description: Aggiorna l'importo della rata di acconto e ricalcola di conseguenza l'importo della rata di saldo.
+      parameters:
+        - in: path
+          name: debt-position-id
+          required: true
+          description: Identificativo Univoco della Posizione Debitoria (IUPD).
+          schema:
+            type: string
+        - in: path
+          name: payment-option-id
+          required: true
+          description: Identificativo dell'opzione di pagamento.
+          schema:
+            type: string
+        - in: path
+          name: notice-number
+          required: true
+          description: Numero Avviso (NAV) della rata di acconto da aggiornare.
+          schema:
+            type: string
+        - in: query
+          name: organization-fiscal-code
+          required: true
+          schema:
+            type: string
+          description: Codice fiscale dell'Ente Creditore.
+      requestBody:
+        required: true
+        description: Importo da impostare per la rata di acconto.
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - amount
+              properties:
+                amount:
+                  type: integer
+                  format: int64
+                  description: Importo della rata di acconto da impostare, espresso in centesimi di euro.
+                  examples:
+                    - 8150
+      responses:
+        '200':
+          description: Restituisce solo l'opzione di pagamento con acconto e saldo, con gli importi delle due rate aggiornati.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentOption'
+        '400':
+          $ref: '#/components/responses/ErrorResponse400'
+        '404':
+          $ref: '#/components/responses/ErrorResponse404'
+        '409':
+          $ref: '#/components/responses/ErrorResponse409'
+        '422':
+          $ref: '#/components/responses/ErrorResponse422'
+        '500':
+          $ref: '#/components/responses/ErrorResponse500'
+
+components:
+  securitySchemes:
+    mTLS:
+      type: mutualTLS
+      description: Autenticazione TLS reciproca (mTLS).
+
+  schemas:
+    ErrorResponse:
+      type: object
+      description: Dettaglio dell'errore restituito dall'API.
+      properties:
+        httpStatusCode:
+          type: integer
+          format: int32
+          description: Codice di stato HTTP della risposta.
+          examples:
+            - 500
+        httpStatusDescription:
+          type: string
+          description: Descrizione standard del codice di stato HTTP.
+          examples:
+            - Internal Server Error
+        errorMessage:
+          type: string
+          description: Messaggio che descrive l'errore riscontrato.
+          examples:
+            - An unexpected error has occurred. Please contact support.
+        appErrorCode:
+          type: string
+          description: Codice di errore applicativo del servizio (prefisso ODP).
+          examples:
+            - ODP-<ERR_ID>
+        timestamp:
+          type: integer
+          format: int64
+          description: Istante dell'errore come timestamp Unix, espresso in secondi.
+          examples:
+            - 1724425035
+        dateTime:
+          type: string
+          description: Data e ora in cui si è verificato l'errore, rappresentate come testo.
+          examples:
+            - "2024-08-23T14:57:15.635528"
+
+    DebtPosition:
+      type: object
+      description: Posizione debitoria e relative opzioni di pagamento.
+      required:
+        - iupd
+        - organizationFiscalCode
+        - companyName
+        - subject
+        - status
+      examples:
+        - iupd: "550e8400-e29b-41d4-a716-446655440000"
+          organizationFiscalCode: "12345678910"
+          companyName: "Comune di Fantasia"
+          officeName: "Ufficio Tributi"
+          subject:
+            defaultValue: "Tassa Rifiuti 2026"
+            additionalLanguage:
+              it: "Tassa Rifiuti 2026"
+          status: "DP_UNPAID_PAYABLE"
+          paymentOptions:
+            - paymentOptionId: "opt-12345"
+              index: 1
+              type: "SINGLE"
+              title:
+                defaultValue: "Rata unica"
+              numberOfInstallments: 2
+              amount: 150000
+              status: "PO_UNPAID_PAYABLE"
+              nominalDueDate: "2029-06-10T12:00:00+02:00"
+              validFrom: "2026-06-10T12:00:00+02:00"
+              installments:
+                - nav: 323000000000000001
+                  iuv: 23000000000000001
+                  index: 1
+                  description:
+                    defaultValue: "Immobile Via Placeholder"
+                  dueDate: "2029-06-10T12:00:00+02:00"
+                  validFrom: "2026-06-10T12:00:00+02:00"
+                  status: "POI_UNPAID_PAYABLE"
+                  allCCP: false
+                  type: "INSTALLMENT"
+                  amount: 150000
+      properties:
+        iupd:
+          type: string
+          description: Identificativo Univoco della Posizione Debitoria (IUPD).
+          examples:
+            - "550e8400-e29b-41d4-a716-446655440000"
+        organizationFiscalCode:
+          type: string
+          description: Codice fiscale dell'Ente Creditore, composto da 11 cifre.
+          minLength: 11
+          maxLength: 11
+          pattern: '^[0-9]{11}$'
+          examples:
+            - "12345678910"
+        companyName:
+          type: string
+          description: Denominazione dell'Ente Creditore.
+          minLength: 1
+          maxLength: 140
+          examples:
+            - "Comune di Fantasia"
+        officeName:
+          type: string
+          description: Denominazione dell'ufficio dell'Ente Creditore associato alla posizione debitoria.
+          minLength: 1
+          maxLength: 140
+          examples:
+            - "Ufficio Tributi"
+        subject:
+          $ref: '#/components/schemas/LocalizedDescription90'
+          description: Oggetto della posizione debitoria, con eventuali traduzioni.
+        status:
+          type: string
+          description: Stato della posizione debitoria.
+          enum:
+            - DP_SCHEDULED
+            - DP_UNPAID_PAYABLE
+            - DP_PAID
+            - DP_PARTIALLY_PAID
+            - DP_EXPIRED
+            - DP_REVOKED
+          examples:
+            - "DP_UNPAID_PAYABLE"
+        paymentOptions:
+          type: array
+          description: Elenco delle opzioni alternative per pagare la posizione debitoria.
+          items:
+            $ref: '#/components/schemas/PaymentOption'
+          minItems: 1
+          maxItems: 10
+
+    PaymentOption:
+      type: object
+      description: Modalità di pagamento della posizione debitoria, con le relative rate.
+      required:
+        - paymentOptionId
+        - index
+        - type
+        - title
+        - numberOfInstallments
+        - validFrom
+        - amount
+        - status
+      examples:
+        - paymentOptionId: "opt-12345"
+          index: 1
+          type: "DOWNPAYMENT"
+          title:
+            defaultValue: "Pagamento con acconto e saldo"
+            additionalLanguage:
+              en: "Payment with downpayment and balance"
+          numberOfInstallments: 2
+          nominalDueDate: "2026-12-31T23:59:59+02:00"
+          validFrom: "2026-01-01T00:00:00+02:00"
+          amount: 10000
+          handlingCost:
+            - type: "DOWN_PAYMENT_COST"
+              amount: 150
+          status: "PO_UNPAID_PAYABLE"
+          installments:
+            - nav: 323000000000000001
+              iuv: 23000000000000001
+              index: 1
+              description:
+                defaultValue: "Acconto Immobile Via Placeholder"
+              dueDate: "2029-06-10T12:00:00+02:00"
+              validFrom: "2026-06-10T12:00:00+02:00"
+              status: "POI_UNPAID_PAYABLE"
+              allCCP: false
+              type: "DOWNPAYMENT"
+              amount: 8150
+            - nav: 323000000000000002
+              iuv: 23000000000000002
+              index: 2
+              description:
+                defaultValue: "Saldo Immobile Via Placeholder"
+              dueDate: "2029-06-10T12:00:00+02:00"
+              validFrom: "2026-06-10T12:00:00+02:00"
+              status: "POI_UNPAID_PAYABLE"
+              allCCP: false
+              type: "BALANCE"
+              amount: 2000
+      properties:
+        paymentOptionId:
+          type: string
+          description: Identificativo univoco dell'opzione di pagamento.
+          examples:
+            - "opt-12345"
+        index:
+          type: integer
+          description: Posizione dell'opzione nell'ordine di presentazione, da 1 a 10.
+          minimum: 1
+          maximum: 10
+          examples:
+            - 1
+        type:
+          type: string
+          description: Modalità di pagamento prevista dall'opzione (rata unica, piano rateale oppure acconto e saldo).
+          enum: [SINGLE, INSTALLMENTS, DOWNPAYMENT]
+          examples:
+            - "DOWNPAYMENT"
+        title:
+          $ref: '#/components/schemas/LocalizedDescription90'
+          description: Titolo dell'opzione di pagamento, con eventuali traduzioni.
+        numberOfInstallments:
+          type: integer
+          description: Numero di rate previste dall'opzione di pagamento, almeno una.
+          minimum: 1
+          examples:
+            - 2
+        nominalDueDate:
+          type: string
+          format: date-time
+          description: Data e ora di scadenza nominale dell'opzione, a carattere informativo.
+          examples:
+            - "2029-06-10T12:00:00+02:00"
+        validFrom:
+          type: string
+          format: date-time
+          description: Data e ora a partire dalle quali l'opzione di pagamento è valida.
+          examples:
+            - "2026-06-10T12:00:00+02:00"
+        amount:
+          type: integer
+          format: int64
+          description: Importo totale dell'opzione di pagamento, espresso in centesimi di euro.
+          examples:
+            - 100000
+        handlingCost:
+          type: array
+          description: Elenco dei costi di gestione aggiuntivi applicati dall'Ente Creditore.
+          items:
+            $ref: '#/components/schemas/HandlingCostItem'
+        status:
+          type: string
+          description: Stato dell'opzione di pagamento.
+          enum:
+            - PO_SCHEDULED
+            - PO_UNPAID_PAYABLE
+            - PO_PAID
+            - PO_PARTIALLY_PAID
+            - PO_EXPIRED_NOT_PAYABLE
+            - PO_EXPIRED_PAYABLE
+            - PO_REVOKED
+            - PO_DISCARDED
+          examples:
+            - "PO_UNPAID_PAYABLE"
+        installments:
+          type: array
+          description: Elenco delle rate previste dall'opzione di pagamento.
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Installment'
+
+    HandlingCostItem:
+      type: object
+      description: Singola voce di costo di gestione applicata dall'Ente Creditore.
+      required:
+        - type
+        - amount
+      examples:
+        - type: "DOWN_PAYMENT_COST"
+          amount: 150
+      properties:
+        type:
+          type: string
+          description: Identificativo del costo di gestione. Il valore supportato è `DOWN_PAYMENT_COST`.
+          examples:
+            - "DOWN_PAYMENT_COST"
+        amount:
+          type: integer
+          format: int64
+          description: Importo della voce di costo, espresso in centesimi di euro.
+          examples:
+            - 150
+
+    Installment:
+      type: object
+      description: Dati comuni alle rate ordinarie, di acconto e di saldo.
+      required:
+        - nav
+        - iuv
+        - index
+        - description
+        - dueDate
+        - validFrom
+        - status
+        - allCCP
+        - type
+      discriminator:
+        propertyName: type
+        mapping:
+          INSTALLMENT: '#/components/schemas/StandardInstallment'
+          DOWNPAYMENT: '#/components/schemas/DownPaymentInstallment'
+          BALANCE: '#/components/schemas/BalanceInstallment'
+      properties:
+        nav:
+          type: string
+          description: Numero Avviso (NAV) associato alla rata.
+          examples:
+            - "302123456789012345"
+        iuv:
+          type: string
+          description: Identificativo Univoco di Versamento (IUV) della rata.
+          examples:
+            - "123456789012345"
+        index:
+          type: integer
+          description: Posizione della rata nell'ordine delle rate, da 1 a 100.
+          minimum: 1
+          maximum: 100
+          examples:
+            - 1
+        description:
+          $ref: '#/components/schemas/LocalizedDescription140'
+          description: Descrizione della rata, con eventuali traduzioni.
+        dueDate:
+          type: string
+          format: date-time
+          description: Data e ora di scadenza della rata.
+          examples:
+            - "2029-06-10T12:00:00+02:00"
+        validFrom:
+          type: string
+          format: date-time
+          description: Data e ora a partire dalle quali la rata è pagabile.
+          examples:
+            - "2026-06-10T12:00:00+02:00"
+        status:
+          type: string
+          description: Stato della rata.
+          enum:
+            - POI_SCHEDULED
+            - POI_UNPAID_PAYABLE
+            - POI_PAID
+            - POI_EXPIRED_NOT_PAYABLE
+            - POI_EXPIRED_PAYABLE
+            - POI_REVOKED
+            - POI_DISCARDED
+          examples:
+            - "POI_UNPAID_PAYABLE"
+        allCCP:
+          type: boolean
+          description: Indica se la rata è associata a tutti i conti correnti postali.
+          examples:
+            - true
+        type:
+          type: string
+          description: Tipo di rata (standard, di acconto o di saldo), che determina i campi specifici applicabili.
+          enum: [INSTALLMENT, DOWNPAYMENT, BALANCE]
+
+    StandardInstallment:
+      description: Rata di importo predefinito, prevista per la rata unica o per il piano rateale.
+      allOf:
+        - $ref: '#/components/schemas/Installment'
+        - type: object
+          required:
+            - amount
+          examples:
+            - nav: "302123456789012345"
+              iuv: "123456789012345"
+              index: 1
+              description:
+                defaultValue: "Rata 1 - Tassa Rifiuti"
+              dueDate: "2026-06-10T12:00:00+02:00"
+              validFrom: "2026-01-01T12:00:00+02:00"
+              status: "POI_UNPAID_PAYABLE"
+              allCCP: true
+              type: "INSTALLMENT"
+              amount: 5000
+          properties:
+            amount:
+              type: integer
+              format: int64
+              description: Importo predefinito della rata, espresso in centesimi di euro.
+              examples:
+                - 5000
+
+    DownPaymentInstallment:
+      description: Rata di acconto con importo selezionabile entro un intervallo.
+      allOf:
+        - $ref: '#/components/schemas/Installment'
+        - type: object
+          required:
+            - minAmount
+            - maxAmount
+          examples:
+            - nav: "302987654321098765"
+              iuv: "987654321098765"
+              index: 1
+              description:
+                defaultValue: "Rata Acconto"
+              dueDate: "2026-06-10T12:00:00+02:00"
+              validFrom: "2026-01-01T12:00:00+02:00"
+              status: "POI_UNPAID_PAYABLE"
+              allCCP: false
+              type: "DOWNPAYMENT"
+              minAmount: 1
+              maxAmount: 99999
+              amount: 50000
+          properties:
+            minAmount:
+              type: integer
+              format: int64
+              description: Importo minimo dell'acconto, espresso in centesimi di euro (almeno 1 centesimo).
+              examples:
+                - 1
+            maxAmount:
+              type: integer
+              format: int64
+              description: Importo massimo dell'acconto, espresso in centesimi di euro.
+              examples:
+                - 99999
+            amount:
+              type: integer
+              format: int64
+              description: Importo dell'acconto, espresso in centesimi di euro. Obbligatorio dopo il pagamento dell'acconto.
+              examples:
+                - 50000
+
+    BalanceInstallment:
+      description: Rata di saldo dell'opzione di pagamento con acconto e saldo.
+      allOf:
+        - $ref: '#/components/schemas/Installment'
+        - type: object
+          examples:
+            - nav: "302555555555555555"
+              iuv: "555555555555555"
+              index: 2
+              description:
+                defaultValue: "Rata Saldo"
+              dueDate: "2026-12-31T12:00:00+02:00"
+              validFrom: "2026-06-11T12:00:00+02:00"
+              status: "POI_SCHEDULED"
+              allCCP: false
+              type: "BALANCE"
+              amount: 50000
+          properties:
+            amount:
+              type: integer
+              format: int64
+              description: Importo della rata di saldo, espresso in centesimi di euro. Obbligatorio dopo il pagamento dell'acconto.
+              examples:
+                - 50000
+
+    LocalizedDescription90:
+      type: object
+      description: Testo localizzato per l'oggetto della posizione debitoria o per il titolo dell'opzione, fino a 90 caratteri per lingua.
+      required:
+        - defaultValue
+      examples:
+        - defaultValue: "Tassa Rifiuti 2026"
+          additionalLanguage:
+            it: "Tassa Rifiuti 2026"
+      properties:
+        defaultValue:
+          type: string
+          description: Testo predefinito, usato quando non è disponibile una traduzione per la lingua richiesta.
+          minLength: 1
+          maxLength: 90
+          examples:
+            - "Tassa Rifiuti 2026"
+        additionalLanguage:
+          type: object
+          description: Mappa delle traduzioni, indicizzate per codice di lingua (it, en, de, fr, sl).
+          maxProperties: 5
+          additionalProperties:
+            type: string
+            description: Testo tradotto nella lingua indicata dalla chiave.
+            minLength: 1
+            maxLength: 90
+
+    LocalizedDescription140:
+      type: object
+      description: Testo localizzato per la descrizione della rata, fino a 140 caratteri per lingua.
+      required:
+        - defaultValue
+      examples:
+        - defaultValue: "Rata 1 Acconto Verbale n. 345 Divieto di Sosta"
+          additionalLanguage:
+            it: "Rata 1 Acconto Verbale n. 345 Divieto di Sosta"
+      properties:
+        defaultValue:
+          type: string
+          description: Testo predefinito, usato quando non è disponibile una traduzione per la lingua richiesta.
+          minLength: 1
+          maxLength: 140
+          examples:
+            - "Rata 1 Acconto Verbale n. 345 Divieto di Sosta"
+        additionalLanguage:
+          type: object
+          description: Mappa delle traduzioni, indicizzate per codice di lingua (it, en, de, fr, sl).
+          maxProperties: 5
+          additionalProperties:
+            type: string
+            description: Testo tradotto nella lingua indicata dalla chiave.
+            minLength: 1
+            maxLength: 140
+
+  responses:
+    ErrorResponse400:
+      description: Richiesta non valida.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            BadRequestExample:
+              value:
+                httpStatusCode: 400
+                httpStatusDescription: Bad Request
+                appErrorCode: ODP-101
+                timestamp: 1724425035
+                dateTime: "2024-08-23T14:57:15.635528"
+                errorMessage: PAA_SINTASSI Errore di sintassi del modello nella richiesta
+    ErrorResponse404:
+      description: Pagamento non trovato.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            NotFoundExample:
+              value:
+                httpStatusCode: 404
+                httpStatusDescription: Not Found
+                appErrorCode: ODP-107
+                timestamp: 1724425035
+                dateTime: "2024-08-23T14:57:15.635528"
+                errorMessage: PAA_PAGAMENTO_SCONOSCIUTO Errore per pagamento sconosciuto
+    ErrorResponse409:
+      description: Conflitto con lo stato del pagamento.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            ConflictExample:
+              value:
+                httpStatusCode: 409
+                httpStatusDescription: Conflict
+                appErrorCode: ODP-108
+                timestamp: 1724425035
+                dateTime: "2024-08-23T14:57:15.635528"
+                errorMessage: PAA_PAGAMENTO_DUPLICATO Errore per pagamento duplicato
+    ErrorResponse422:
+      description: Richiesta non elaborabile, ad esempio per un pagamento scaduto o annullato.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            UnprocessableEntityExample:
+              value:
+                httpStatusCode: 422
+                httpStatusDescription: Unprocessable Entity
+                appErrorCode: ODP-110
+                timestamp: 1724425035
+                dateTime: "2024-08-23T14:57:15.635528"
+                errorMessage: PAA_PAGAMENTO_SCADUTO Errore per pagamento scaduto
+    ErrorResponse500:
+      description: Errore interno del servizio.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            InternalServerErrorExample:
+              value:
+                httpStatusCode: 500
+                httpStatusDescription: Internal Server Error
+                appErrorCode: ODP-103
+                timestamp: 1724425035
+                dateTime: "2024-08-23T14:57:15.635528"
+                errorMessage: PAA_SYSTEM_ERROR Errore generico
