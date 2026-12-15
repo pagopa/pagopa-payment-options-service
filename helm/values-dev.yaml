@@ -89,7 +89,7 @@ microservice-chart:
     WEBSITE_SITE_NAME: 'payment-options-service' # required to show cloud role name in application insights
     APP_LOG_LEVEL: 'DEBUG'
     DEFAULT_LOGGING_LEVEL: 'INFO'
-    QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.otel.svc:4317"
+    QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-scalable-lb-collector.otel.svc.cluster.local:4317"
     QUARKUS_OTEL_TRACES_SAMPLER: "traceidratio"
     QUARKUS_OTEL_TRACES_SAMPLER_ARG: "0.5"
     QUARKUS_OTEL_RESOURCE_ATTRIBUTES: "deployment.environment=dev"
